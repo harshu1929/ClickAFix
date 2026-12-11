@@ -19,6 +19,7 @@ import {
 
 import IssueReportForm from './IssueReportForm'
 import ComplaintMap from './components/maps/ComplaintMap'
+import GeoTagResolution from './components/GeoTagResolution'
 
 import {
   listAllComplaints,
@@ -670,6 +671,7 @@ function OfficialContent({
   onResolveWithProof,
   onOpenTab,
 }) {
+  const [resolvingReport, setResolvingReport] = useState(null)
   const [proofOpenId, setProofOpenId] = useState('')
 
   const activeReports = deptReports.filter(
@@ -712,6 +714,30 @@ function OfficialContent({
           highest citizen upvotes).
         </p>
 
+        {/* Additional GeoTag resolution feature */}
+        {resolvingReport && (
+          <div className="mt-6">
+            <GeoTagResolution
+              report={resolvingReport}
+              user={user}
+              onCancel={() => setResolvingReport(null)}
+              onComplete={async proof => {
+                const success = await onUpdateReport(
+                  resolvingReport,
+                  'Resolved',
+                  proof
+                )
+
+                if (success) {
+                  setResolvingReport(null)
+                }
+
+                return success
+              }}
+            />
+          </div>
+        )}
+
         <div className="mt-7 space-y-4">
           {activeReports.length ? (
             activeReports.map(report => {
@@ -725,30 +751,42 @@ function OfficialContent({
                   showPriority
                   action={
                     report.status === 'In Progress' ? (
-                      isProofOpen ? (
-                        <ResolutionProofPanel
-                          report={report}
-                          busy={busy}
-                          onCancel={() => setProofOpenId('')}
-                          onSubmitProof={async (targetReport, proofPayload) => {
-                            const ok = await onResolveWithProof(
-                              targetReport,
-                              proofPayload
-                            )
-                            if (ok) setProofOpenId('')
-                          }}
-                        />
-                      ) : (
+                      <div className="space-y-3">
+                        {isProofOpen ? (
+                          <ResolutionProofPanel
+                            report={report}
+                            busy={busy}
+                            onCancel={() => setProofOpenId('')}
+                            onSubmitProof={async (targetReport, proofPayload) => {
+                              const ok = await onResolveWithProof(
+                                targetReport,
+                                proofPayload
+                              )
+                              if (ok) setProofOpenId('')
+                            }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setProofOpenId(report.dbId)}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            <Camera size={14} />
+                            Submit Resolution Proof
+                          </button>
+                        )}
+
                         <button
                           type="button"
-                          disabled={busy}
-                          onClick={() => setProofOpenId(report.dbId)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
+                          disabled={busy || resolvingReport !== null}
+                          onClick={() => setResolvingReport(report)}
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-blue-700 disabled:opacity-50"
                         >
-                          <Camera size={14} />
-                          Submit Resolution Proof
+                          <MapPin size={14} />
+                          Verify Location & Resolve
                         </button>
-                      )
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -807,6 +845,7 @@ function OfficialContent({
     )
   }
 
+  // Existing interactive complaint map - preserved.
   if (tab === 'map') {
     return (
       <section>
@@ -1026,6 +1065,7 @@ function Dashboard({ user, onLogout }) {
     loadComplaints()
   }, [loadComplaints])
 
+  // Handle community complaint upvotes.
   const handleToggleUpvote = async report => {
     const reportId = report.dbId
     if (!reportId) return
@@ -1061,14 +1101,15 @@ function Dashboard({ user, onLogout }) {
     }
   }
 
-  const updateReport = async (report, nextStatus) => {
+  // Update complaint status in Supabase. The options argument carries GeoTag data.
+  const updateReport = async (report, nextStatus, options = {}) => {
     const reportId = report.dbId
 
     if (!reportId) {
       setActionError(
         'This complaint is missing its database ID and cannot be updated.'
       )
-      return
+      return false
     }
 
     setUpdatingId(reportId)
@@ -1080,11 +1121,18 @@ function Dashboard({ user, onLogout }) {
         officialId: user.id,
         oldStatus: report.status,
         newStatus: nextStatus,
+        resolutionImageUrl: options.resolutionImageUrl || '',
+        verifiedLatitude: options.verifiedLatitude ?? null,
+        verifiedLongitude: options.verifiedLongitude ?? null,
+        distanceMeters: options.distanceMeters ?? null,
+        locationVerified: options.locationVerified ?? false,
       })
 
       setDeptReports(current =>
         current.map(item => (item.dbId === updated.dbId ? updated : item))
       )
+
+      return true
     } catch (error) {
       console.error('Complaint status update failed:', error)
 
@@ -1093,6 +1141,8 @@ function Dashboard({ user, onLogout }) {
           ? `The complaint could not be updated: ${error.message}`
           : 'The complaint could not be updated.'
       )
+
+      return false
     } finally {
       setUpdatingId('')
     }
