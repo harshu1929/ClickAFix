@@ -69,3 +69,14 @@ Status key:
 | Contributors on GitHub                 | Done        | Teammates added as collaborators.              |
 | Originality and feasibility comparison | Not started | Harshita to consolidate.                       |
 | Screenshots                            | Not started | P2 task.                                       |
+# ClickAFix — Module Status Audit
+
+## Akshaya — Database, Auth, Storage & API Integration
+- [x] **Done:** Supabase project setup, Auth trigger (`handle_new_user`), and `profiles` role constraints (`001_initial_schema.sql`)
+- [x] **Done:** Core tables (`complaints`, `complaint_updates`, `resolution_photos`), indexes, and `CAF-XXXXXXXX` sequence (`001_initial_schema.sql`)
+- [x] **Done:** Row-Level Security policies for citizens and department officials (`002_rls_policies.sql`)
+- [x] **Done:** Supabase Storage bucket (`complaint-images`) and upload/read policies (`003_storage_policies.sql`, `storageService.js`)
+- [x] **Done:** Pre-seeded department official accounts (`seed_officials.sql`)
+- [ ] **In Progress:** Upvotes schema (`complaint_upvotes`), `toggle_complaint_upvote` RPC, GPS verification columns, and DB trigger requiring resolution proof (`004_upvotes_and_resolution_verification.sql`)
+- [ ] **In Progress:** `findDuplicateComplaint`, `upvoteComplaint`, priority-sorted `listDepartmentComplaints`, and proof-first `updateComplaintStatus` (`complaintService.js`)
+- [ ] **Not Started:** Two-citizen + two-official RLS verification script (`tests/rls_verification.sql`) and technical feasibility matrix (`docs/originality-feasibility-comparison.md`)
