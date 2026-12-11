@@ -210,11 +210,15 @@ function IssueReportForm({ user, onSubmitted }) {
         setPhotoBlockedAsUnrelated(true)
         setCategory('')
         setDepartment('')
-        setAiStatus(null)
+        setAiStatus({
+          type: 'warning',
+          message:
+            'This photo does not look like a civic or street issue. Please upload a clearer, relevant photo of the problem (such as road damage, garbage, water leak, or broken streetlight).',
+        })
         setErrors(previous => ({
           ...previous,
           photo:
-            'Please upload a valid civic issue photo (such as a pothole, garbage, streetlight, or drainage problem). Non-civic photos cannot be routed to a department.',
+            'Please upload a photo showing an actual civic issue before submitting.',
         }))
         return
       }
@@ -376,7 +380,7 @@ function IssueReportForm({ user, onSubmitted }) {
       nextErrors.photo = 'Please upload a photo of the issue.'
     } else if (photoBlockedAsUnrelated) {
       nextErrors.photo =
-        'Unrelated photo detected. Upload a valid civic issue photo before submitting.'
+        'Please upload a photo showing an actual civic issue before submitting.'
     }
 
     if (!selectedLocation && !manualLocation.trim()) {
