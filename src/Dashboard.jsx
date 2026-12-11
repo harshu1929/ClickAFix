@@ -18,6 +18,7 @@ import {
 
 import IssueReportForm from './IssueReportForm'
 import ComplaintMap from './components/maps/ComplaintMap'
+import GeoTagResolution from './components/GeoTagResolution'
 
 import {
   listAllComplaints,
@@ -412,6 +413,8 @@ function OfficialContent({
   onUpdateReport,
   onOpenTab,
 }) {
+  const [resolvingReport, setResolvingReport] = useState(null)
+
   const activeReports = deptReports.filter(
     report => report.status !== 'Resolved'
   )
@@ -455,6 +458,30 @@ function OfficialContent({
           <strong className="text-ink">{user.department}</strong>.
         </p>
 
+        {/* Additional GeoTag resolution feature */}
+        {resolvingReport && (
+          <div className="mt-6">
+            <GeoTagResolution
+              report={resolvingReport}
+              user={user}
+              onCancel={() => setResolvingReport(null)}
+              onComplete={async proof => {
+                const success = await onUpdateReport(
+                  resolvingReport,
+                  'Resolved',
+                  proof
+                )
+
+                if (success) {
+                  setResolvingReport(null)
+                }
+
+                return success
+              }}
+            />
+          </div>
+        )}
+
         <div className="mt-7 space-y-4">
           {activeReports.length ? (
             activeReports.map(report => {
@@ -469,13 +496,15 @@ function OfficialContent({
                     report.status === 'In Progress' ? (
                       <button
                         type="button"
-                        disabled={busy}
+                        disabled={busy || resolvingReport !== null}
                         onClick={() =>
-                          onUpdateReport(report, 'Resolved')
+                          setResolvingReport(report)
                         }
                         className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-50"
                       >
-                        {busy ? 'Updating...' : 'Mark as resolved'}
+                        {busy
+                          ? 'Updating...'
+                          : 'Verify Location & Resolve'}
                       </button>
                     ) : (
                       <button
@@ -536,7 +565,7 @@ function OfficialContent({
     )
   }
 
-  // Interactive complaint map.
+  // Existing interactive complaint map - preserved.
   if (tab === 'map') {
     return (
       <section>
@@ -769,14 +798,14 @@ function Dashboard({ user, onLogout }) {
   }, [loadComplaints])
 
   // Update complaint status in Supabase.
-  const updateReport = async (report, nextStatus) => {
+  const updateReport = async (report, nextStatus, options = {}) => {
     const reportId = report.dbId
 
     if (!reportId) {
       setActionError(
         'This complaint is missing its database ID and cannot be updated.'
       )
-      return
+      return false
     }
 
     setUpdatingId(reportId)
@@ -788,6 +817,7 @@ function Dashboard({ user, onLogout }) {
         officialId: user.id,
         oldStatus: report.status,
         newStatus: nextStatus,
+        resolutionImageUrl: options.resolutionImageUrl || '',
       })
 
       setDeptReports(current =>
@@ -795,6 +825,8 @@ function Dashboard({ user, onLogout }) {
           item.dbId === updated.dbId ? updated : item
         )
       )
+
+      return true
     } catch (error) {
       console.error('Complaint status update failed:', error)
 
@@ -803,6 +835,8 @@ function Dashboard({ user, onLogout }) {
           ? `The complaint could not be updated: ${error.message}`
           : 'The complaint could not be updated.'
       )
+
+      return false
     } finally {
       setUpdatingId('')
     }
